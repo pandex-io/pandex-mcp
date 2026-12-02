@@ -5,7 +5,7 @@
 Official law for AI agents: legislation with its past versions and court decisions, collected directly from the institutions that publish them, served as passages with their source.
 
 - **Server:** `https://api.pandex.io/mcp` (streamable HTTP, six read-only tools)
-- **No key needed to try it:** 50 requests a day without one. A free key (1,000 a day) takes a minute at [pandex.io/key](https://www.pandex.io/key).
+- **Key:** a free key (50 requests a day) takes a minute at [pandex.io/key](https://www.pandex.io/key). Paid plans: [pandex.io/#pricing](https://www.pandex.io/#pricing).
 - **Held today:** 25 countries and the European Union, 24.4 million documents: the United States, Brazil, France, Austria, Spain, the Netherlands, Italy, Czechia, Mexico, Switzerland, Portugal, Belgium, Denmark, the United Kingdom, Poland, Canada, Germany, Finland, Djibouti, Luxembourg, Sweden, Tunisia, Malta, Curaçao and Nigeria, and the European Court of Human Rights. More countries every week.
 - **Coverage is published per source**, including what is missing: [pandex.io/coverage](https://www.pandex.io/coverage)
 - **Docs:** [docs.pandex.io](https://docs.pandex.io), with the API reference
@@ -15,7 +15,7 @@ Official law for AI agents: legislation with its past versions and court decisio
 **Claude Code**
 
 ```bash
-claude mcp add --transport http pandex https://api.pandex.io/mcp
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
 ```
 
 or as a plugin, with a skill that teaches Claude how to research with it:
@@ -25,7 +25,7 @@ or as a plugin, with a skill that teaches Claude how to research with it:
 /plugin install pandex@pandex
 ```
 
-**Claude (claude.ai, desktop):** Settings → Connectors → Add custom connector → `https://api.pandex.io/mcp`
+**Claude (claude.ai, desktop):** Settings → Connectors → Add custom connector → `https://api.pandex.io/mcp/YOUR_KEY`
 
 **Cursor** (`.cursor/mcp.json`), **Windsurf**, **VS Code**, **Zed** and any client that takes a remote server:
 
