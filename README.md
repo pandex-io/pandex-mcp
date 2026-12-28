@@ -4,9 +4,9 @@
 
 Official law for AI agents: legislation with its past versions and court decisions, collected directly from the institutions that publish them, served as passages with their source.
 
-- **Server:** `https://api.pandex.io/mcp` (streamable HTTP, six read-only tools)
-- **Key:** a free key (50 requests a day) takes a minute at [pandex.io/key](https://www.pandex.io/key). Paid plans: [pandex.io/#pricing](https://www.pandex.io/#pricing).
-- **Held today:** 25 countries and the European Union, 24.4 million documents: the United States, Brazil, France, Austria, Spain, the Netherlands, Italy, Czechia, Mexico, Switzerland, Portugal, Belgium, Denmark, the United Kingdom, Poland, Canada, Germany, Finland, Djibouti, Luxembourg, Sweden, Tunisia, Malta, Curaçao and Nigeria, and the European Court of Human Rights. More countries every week.
+- **Server:** `https://api.pandex.io/mcp` (streamable HTTP, seven read-only tools)
+- **Account:** Claude and ChatGPT sign you in with an email address and a code mailed to it. Everything else takes a key: a free one (50 requests a day) takes a minute at [pandex.io/key](https://www.pandex.io/key). Paid plans: [pandex.io/#pricing](https://www.pandex.io/#pricing).
+- **Held today:** 53 countries, the European Union and the Council of Europe: 42.7 million documents from 291 courts and legislators.
 - **Coverage is published per source**, including what is missing: [pandex.io/coverage](https://www.pandex.io/coverage)
 - **Docs:** [docs.pandex.io](https://docs.pandex.io), with the API reference
 
@@ -25,7 +25,9 @@ or as a plugin, with a skill that teaches Claude how to research with it:
 /plugin install pandex@pandex
 ```
 
-**Claude (claude.ai, desktop):** Settings → Connectors → Add custom connector → `https://api.pandex.io/mcp/YOUR_KEY`
+**Claude (claude.ai, desktop):** Settings → Connectors → Add custom connector → `https://api.pandex.io/mcp`, then sign in with your email address. Or with a key and no sign-in: `https://api.pandex.io/mcp/YOUR_KEY`
+
+**ChatGPT:** add `https://api.pandex.io/mcp` as a connector and sign in the same way. The package for OpenAI's plugin directory is made by `openai/build`.
 
 **Cursor** (`.cursor/mcp.json`), **Windsurf**, **VS Code**, **Zed** and any client that takes a remote server:
 
@@ -46,11 +48,12 @@ curl -s "https://api.pandex.io/v1/search?format=text" -H "content-type: applicat
 
 | Tool | What it does |
 |---|---|
-| `search` | Find passages by words, by meaning or both, in any of the languages. A citation such as `art. 6:162 BW`, `§ 823 BGB` or an ECLI is answered with that text. |
+| `search` | Find passages by their words, in any of the languages; write the query as legal terms in the language of the law. A citation such as `art. 6:162 BW`, `§ 823 BGB` or an ECLI is answered with that text. |
 | `get_document` | Read a law, one article or a decision in its official wording, also as it stood on a past date. |
 | `get_outline` | The structure of a long law. |
 | `get_citations` | What cites an article or a decision, the leading ones first, and what it cites. |
 | `get_changes` | What changed in a law, or in the laws of a source or country: the articles whose wording changed, was inserted or repealed, newest first, with the day. |
+| `verify_citation` | Check a citation before giving it: the text exists, a quote is its official wording, it was in force on a day. |
 | `list_sources` | What is loaded, per jurisdiction and institution. |
 
 Full reference: [docs.pandex.io](https://docs.pandex.io).

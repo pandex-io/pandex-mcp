@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "pandex": {
+      "type": "streamable-http",
+      "url": "https://api.pandex.io/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://www.pandex.io/oauth/authorize",
+            "tokenUrl": "https://api.pandex.io/oauth/token",
+            "registrationUrl": "https://api.pandex.io/oauth/register",
+            "client": { "mode": "dcr" },
+            "authorizationServerBase": "https://api.pandex.io",
+            "resource": "https://api.pandex.io/mcp",
+            "baseScopes": ["read"]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Makes the package OpenAI's plugin directory takes (platform.openai.com/plugins): dist/pandex-{version}.zip.
+
+The package is openai/plugin.json, openai/mcp.json and openai/assets/ beside this file, and skills/ of the
+repository, at the root of the archive. Before it is written, everything is held to the limits OpenAI gives for
+a final submission (developers.openai.com/plugins/deploy/submission-errors), so that a field too long is seen
+here and not in the upload. `openai/build --check` checks and writes nothing.
+"""
+import json, re, struct, sys, zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+CATEGORIES = ["Productivity", "Creativity", "Developer Tools", "Business & Operations", "Data & Analytics", "Communication",
+              "Education & Research", "Security", "Finance", "Healthcare", "Travel", "Entertainment", "Other"]
+wrong: list[str] = []
+
+
+def need(ok: bool, what: str):
+    if not ok:
+        wrong.append(what)
+
+
+def one_line(s) -> bool:
+    return isinstance(s, str) and s.strip() == s and s != "" and "\n" not in s and "\t" not in s
+
+
+def https(u) -> bool:
+    return isinstance(u, str) and re.fullmatch(r"https://[^\s@]+", u) is not None and len(u) <= 1024
+
+
+def luminance(color: str) -> float:
+    part = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (part(int(color[i:i + 2], 16) / 255) for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a: str, b: str) -> float:
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def png_size(path: Path):
+    b = path.read_bytes()
+    need(b[:8] == b"\x89PNG\r\n\x1a\n", f"{path.name}: not a PNG")
+    need(len(b) <= 5 * 2**20, f"{path.name}: over 5 MiB")
+    return struct.unpack(">II", b[16:24])
+
+
+manifest = json.loads((HERE / "plugin.json").read_text())
+mcp = json.loads((HERE / "mcp.json").read_text())
+files: dict[str, Path] = {"plugin.json": HERE / "plugin.json", "mcp.json": HERE / "mcp.json"}
+
+# the package
+need(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", manifest.get("name", "")) is not None and len(manifest["name"]) <= 64, "name: lowercase letters, digits and single hyphens, at most 64")
+need(re.fullmatch(r"\d+\.\d+\.\d+", manifest.get("version", "")) is not None, "version: a semantic version")
+need(0 < len(manifest.get("description", "")) <= 1024, "description: 1 to 1,024 characters")
+need(one_line(manifest.get("author", {}).get("name")), "author.name")
+need(https(manifest.get("author", {}).get("url")) and https(manifest.get("homepage")), "author.url and homepage: https")
+need(len(manifest.get("keywords", [])) <= 25, "keywords: at most 25")
+
+# the listing
+ours = manifest["extensions"]["com.openai"]
+face = ours["interface"]
+need(one_line(face.get("displayName")) and len(face["displayName"]) <= 30, "displayName: one line, at most 30")
+need(one_line(face.get("shortDescription")) and len(face["shortDescription"]) <= 30, f"shortDescription: one line, at most 30 (is {len(face.get('shortDescription', ''))})")
+need(0 < len(face.get("longDescription", "")) <= 4000 and "\t" not in face["longDescription"], "longDescription: 1 to 4,000 characters")
+need(one_line(face.get("developerName")) and len(face["developerName"]) <= 80, "developerName: one line, at most 80")
+need(face.get("category") in CATEGORIES, "category: one of OpenAI's")
+caps = face.get("capabilities", [])
+need(len(caps) <= 20 and all(one_line(c) and len(c) <= 120 for c in caps), "capabilities: at most 20, each one line of at most 120")
+prompts = face.get("defaultPrompt", [])
+need(len(prompts) <= 3 and all(one_line(p) and len(p) <= 128 and "@" not in p for p in prompts), "defaultPrompt: at most 3, each one line of at most 128, no @mention")
+need(len({" ".join(p.split()).casefold() for p in prompts}) == len(prompts), "defaultPrompt: each one different")
+for k in ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"):
+    need(https(face.get(k)), f"{k}: an https address")
+for word in ("free", "price", "discount", "trial", "€", "$"):
+    need(word not in (face["shortDescription"] + face["longDescription"]).lower(), f"the listing says \"{word}\": OpenAI takes no prices or offers in it")
+color = face.get("brandColor", "")
+need(re.fullmatch(r"#[0-9A-Fa-f]{6}", color) is not None and contrast(color, "#FFFFFF") >= 2, "brandColor: #RRGGBB with a contrast of 2 to white")
+if "brandColorDark" in face:
+    need(contrast(face["brandColorDark"], "#212121") >= 2, "brandColorDark: a contrast of 2 to #212121")
+for k in ("logo", "composerIcon", "logoDark", "composerIconDark"):
+    if k not in face:
+        need(k.endswith("Dark"), f"{k}: needed")
+        continue
+    need(face[k].startswith("./assets/"), f"{k}: a path that starts with ./assets/")
+    path = HERE / face[k][2:]
+    need(path.is_file(), f"{k}: {face[k]} is not there")
+    if path.is_file():
+        w, h = png_size(path)
+        need(w == h and 48 <= w <= 4096, f"{k}: square, 48 to 4,096 pixels (is {w}x{h})")
+        files[face[k][2:]] = path
+
+# what the reviewers are given
+cases = ours.get("review", {}).get("test_cases", {})
+need(len(cases.get("positive", [])) == 5, "five positive test cases")
+need(len(cases.get("negative", [])) == 3, "three negative test cases")
+for c in cases.get("positive", []):
+    need(all(isinstance(c.get(k), str) and c[k].strip() for k in ("description", "prompt", "tools_triggered", "expected_behavior")), f"a positive case lacks a field: {c.get('description')}")
+for c in cases.get("negative", []):
+    need(all(isinstance(c.get(k), str) and c[k].strip() for k in ("description", "prompt")), f"a negative case lacks a field: {c.get('description')}")
+need("test_credentials" not in json.dumps(ours) and "reviewer_instructions" not in json.dumps(ours), "no credentials in the package: they are typed in the dashboard")
+need(bool(ours.get("publication", {}).get("release_notes", "").strip()), "release notes")
+
+# the server and how people sign in to it
+servers = mcp.get("mcpServers", {})
+need(len(servers) == 1, "one MCP server")
+tools: set[str] = set()
+for name, s in servers.items():
+    auth = s.get("extensions", {}).get("com.openai", {}).get("auth", {})
+    need(https(s.get("url")), f"{name}: url")
+    need(auth.get("type") in ("none", "oauth", "mixed"), f"{name}: auth.type")
+    if auth.get("type") in ("oauth", "mixed"):
+        need(https(auth.get("authorizationUrl")) and https(auth.get("tokenUrl")), f"{name}: authorizationUrl and tokenUrl")
+        mode = auth.get("client", {}).get("mode")
+        need(mode in ("dcr", "cimd", "provided"), f"{name}: client.mode")
+        need(mode != "dcr" or https(auth.get("registrationUrl")), f"{name}: registrationUrl")
+        need(mode == "provided" or list(auth.get("client", {})) == ["mode"], f"{name}: client holds mode only")
+    need("headers" not in s and "secret" not in json.dumps(s).lower(), f"{name}: no headers, no secrets")
+
+# the skills
+skills = sorted(p for p in (ROOT / "skills").iterdir() if p.is_dir() and not p.name.startswith("."))
+need(bool(skills), "at least one skill")
+for d in skills:
+    text = (d / "SKILL.md").read_text()
+    m = re.match(r"---\n(.*?)\n---\n(.*)", text, re.S)
+    need(m is not None, f"{d.name}: SKILL.md begins with front matter between --- lines")
+    if not m:
+        continue
+    front = dict(line.split(": ", 1) for line in m.group(1).splitlines() if ": " in line)
+    need(front.get("name") == d.name, f"{d.name}: name in the front matter is the directory's")
+    need(0 < len(front.get("description", "")) <= 1024, f"{d.name}: description of 1 to 1,024 characters (is {len(front.get('description', ''))})")
+    need(len(f"{manifest['name']}:{front.get('name', '')}") <= 64, f"{d.name}: plugin and skill name together at most 64")
+    need(bool(m.group(2).strip()), f"{d.name}: instructions")
+    need(re.search(r"\bClaude\b|\bChatGPT\b", m.group(2)) is None, f"{d.name}: names an assistant; a skill is written for any")
+    for f in sorted(p for p in d.rglob("*") if p.is_file()):
+        files[f"skills/{d.name}/{f.relative_to(d).as_posix()}"] = f
+
+if wrong:
+    print("Not built:\n" + "\n".join(f"  - {w}" for w in wrong))
+    sys.exit(1)
+print(f"{manifest['name']} {manifest['version']}: {len(files)} files, {len(skills)} skill(s), the listing's texts within OpenAI's limits")
+if "--check" in sys.argv:
+    sys.exit(0)
+out = ROOT / "dist" / f"{manifest['name']}-{manifest['version']}.zip"
+out.parent.mkdir(exist_ok=True)
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for name in sorted(files):
+        info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o644 << 16
+        z.writestr(info, files[name].read_bytes())
+print(f"wrote {out} ({out.stat().st_size // 1024} KB)")

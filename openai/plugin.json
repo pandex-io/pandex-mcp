@@ -1,0 +1,101 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "pandex",
+  "version": "1.0.0",
+  "description": "Official legislation and court decisions from 53 countries, the European Union and the Council of Europe, in the wording the governments and courts publish: search by legal terms or by citation, read an article as it stands or as it stood on a date, see what changed, follow citations, and check a citation and a quote.",
+  "author": {
+    "name": "Pandex",
+    "email": "hello@pandex.io",
+    "url": "https://www.pandex.io"
+  },
+  "homepage": "https://www.pandex.io",
+  "repository": "https://github.com/pandex-io/pandex-mcp",
+  "license": "MIT",
+  "keywords": ["law", "legal", "legislation", "case law", "court decisions", "citations", "legal research", "compliance", "regulation"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Pandex",
+        "shortDescription": "Law from the official sources",
+        "longDescription": "Pandex brings the official text of the law into the conversation. It holds legislation and court decisions from 53 countries, the European Union and the Council of Europe, taken directly from the governments and courts that publish them.\n\nWith Pandex you can search these texts by legal terms or by citation, read an article or a decision in its official wording, read a law as it stood on a past date, see what changed in a law and when, find the decisions that cite an article, and check a citation before relying on it: that the text exists, that a quote is its official wording, and that it was in force on a given day.\n\nEvery passage comes with its source: the id of the document and the link to the official publication. What is held of each court and legislator, and what is missing, is published at https://www.pandex.io/coverage.\n\nIt is made for lawyers, compliance teams, researchers and anyone who needs the wording of a law and not a summary of it.\n\nLimitations: search matches words, not meaning, so a query is written as legal terms in the language of the law searched. Not every country, court or year is held; the coverage page says which are. The texts are copies of the official publications, not the authentic versions, and Pandex gives texts, not legal advice. An account can make a set number of requests a day.\n\nTo use it you sign in with an email address and a six-digit code mailed to it. Pandex only reads: it changes nothing and sends nothing on your behalf.",
+        "developerName": "Pandex",
+        "category": "Education & Research",
+        "capabilities": [
+          "Search legislation and court decisions",
+          "Read an article or a decision in its official wording",
+          "Read a law as it stood on a date",
+          "See what changed in a law",
+          "Find the decisions that cite an article",
+          "Check a citation and a quote"
+        ],
+        "websiteURL": "https://www.pandex.io",
+        "supportURL": "https://www.pandex.io/support",
+        "privacyPolicyURL": "https://www.pandex.io/privacy",
+        "termsOfServiceURL": "https://www.pandex.io/terms",
+        "defaultPrompt": [
+          "What does Article 17 of the GDPR say about erasure? Quote it with the link to EUR-Lex.",
+          "How did article 1382 of the French Civil Code read in 2015, and what does it say now?",
+          "Which court decisions cite § 823 BGB most?"
+        ],
+        "brandColor": "#044AB3",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Read an article in its official wording, with its source",
+              "prompt": "What does Article 17 of the GDPR say about erasure? Quote it with the link to EUR-Lex.",
+              "tools_triggered": "search, get_document",
+              "expected_behavior": "Quotes Article 17(1) of Regulation (EU) 2016/679 as published (\"The data subject shall have the right to obtain from the controller the erasure of personal data concerning him or her without undue delay ...\"), with the id eu.legislation:32016R0679#art_17 and a link to EUR-Lex."
+            },
+            {
+              "description": "Read a provision as it stood on a past date and as it stands now",
+              "prompt": "How did article 1382 of the French Civil Code read in 2015, and what does it say now?",
+              "tools_triggered": "get_document",
+              "expected_behavior": "Gives two wordings in French with their periods. Until 1 October 2016: \"Tout fait quelconque de l'homme, qui cause à autrui un dommage, oblige celui par la faute duquel il est arrivé à le réparer.\" Since 1 October 2016: the article on judicial presumptions (\"Les présomptions qui ne sont pas établies par la loi ...\"). Links to Légifrance."
+            },
+            {
+              "description": "Find the leading court decisions on a provision",
+              "prompt": "Which court decisions cite § 823 BGB most?",
+              "tools_triggered": "get_citations",
+              "expected_behavior": "Lists decisions of the Bundesgerichtshof that cite § 823 BGB, the most cited first, each with its date, file number, id and link, and says how many documents cite the provision in all (about 20,000)."
+            },
+            {
+              "description": "Check a quotation against the official wording",
+              "prompt": "Is this article 1382 of the Code civil today: \"Tout fait quelconque de l'homme, qui cause à autrui un dommage, oblige celui par la faute duquel il est arrivé à le réparer.\"?",
+              "tools_triggered": "verify_citation",
+              "expected_behavior": "Says the quote is not today's wording of article 1382: it is the wording that stood from 21 March 1804 to 1 October 2016. Gives the id and the Légifrance link."
+            },
+            {
+              "description": "See what changed in a law",
+              "prompt": "What changed in the Dutch Algemene wet bestuursrecht this year?",
+              "tools_triggered": "search, get_changes",
+              "expected_behavior": "Lists the articles and annexes of the Algemene wet bestuursrecht (nl.bwb:BWBR0005537) that were amended, inserted or repealed since 1 January, newest first, each with the day of the change."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Drafting with no legal text asked for: Pandex is not called and the email is written directly.",
+              "prompt": "Write a polite email to my landlord about the broken heating."
+            },
+            {
+              "description": "Arithmetic: Pandex is not called and the sum is answered directly.",
+              "prompt": "What is 15% of 2,400?"
+            },
+            {
+              "description": "Not law: Pandex holds no weather and is not called.",
+              "prompt": "What is the weather in Amsterdam tomorrow?"
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "Pandex sells nothing in the conversation and starts no purchase. An account can make a set number of requests a day; when that number is reached the tool says so, says when it starts again and gives the address of the page that lists the plans."
+      },
+      "publication": {
+        "release_notes": "First release. Seven read-only tools over official legislation and court decisions from 53 countries, the European Union and the Council of Europe: search, read a document or an article (also as it stood on a date), outline of a law, citations, changes of wording, a check of a citation and a quote, and the list of what is held. One skill, legal-research, for answering from the official text."
+      }
+    }
+  }
+}
