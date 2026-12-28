@@ -89,7 +89,9 @@ for k in ("logo", "composerIcon", "logoDark", "composerIconDark"):
     need(path.is_file(), f"{k}: {face[k]} is not there")
     if path.is_file():
         w, h = png_size(path)
-        need(w == h and 48 <= w <= 4096, f"{k}: square, 48 to 4,096 pixels (is {w}x{h})")
+        # the upload takes a picture of at most 1,024 pixels and 1 MiB, less than its documentation says
+        need(w == h and 48 <= w <= 1024, f"{k}: square, 48 to 1,024 pixels (is {w}x{h})")
+        need(path.stat().st_size <= 2**20, f"{k}: at most 1 MiB")
         files[face[k][2:]] = path
 
 # what the reviewers are given
